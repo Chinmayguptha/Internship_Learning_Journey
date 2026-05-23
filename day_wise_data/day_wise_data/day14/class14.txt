@@ -1,0 +1,217 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "# Day 14: GroupBy, Aggregation, Merging & Joining\n",
+    "\n",
+    "## Learning Objectives\n",
+    "1. **Group data** with `groupby()` and compute **aggregations**.\n",
+    "2. Apply **multiple aggregations** on the same column.\n",
+    "3. **Merge** and **join** DataFrames (SQL-style).\n",
+    "4. Spot **common errors** and avoid them.\n",
+    "\n",
+    "---\n",
+    "**Dataset:** `Bank Customer Churn Prediction.csv`"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import pandas as pd\nimport numpy as np\n\n# -------------------------------------------------------\n# Load data\n# -------------------------------------------------------\ndf = pd.read_csv(\"Bank Customer Churn Prediction.csv\")\nprint(\"Dataset info:\")\nprint(df.info())\nprint(\"\\nFirst 5 rows:\")\ndf.head()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 1. `groupby()` – Split data into groups"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Group by country\ngrouped = df.groupby('country')\n\nprint(\"Group sizes:\")\nfor name, g in grouped:\n    print(f\"{name}: {len(g)} rows\")\n\n# Get one group\nfrance = grouped.get_group('France')\nprint(\"\\nFrance sample:\")\nfrance.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "**Common errors**\n",
+    "- `KeyError` → column name typo (`'contry'`).\n",
+    "- `ValueError` → `get_group()` with a value that does not exist."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 2. Aggregation – Summary stats per group"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Mean credit_score & balance per country\ncountry_stats = df.groupby('country')[['credit_score', 'balance']].mean().round(2)\nprint(\"Mean by country:\")\ncountry_stats"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "### Multiple aggregations with `.agg()`"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "balance_stats = (\n    df.groupby('country')['balance']\n      .agg(['mean', 'median', 'std', 'count'])\n      .round(2)\n)\nprint(\"Balance stats:\")\nbalance_stats"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "### Custom aggregation function"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "def value_range(x):\n    return x.max() - x.min()\n\nsalary_stats = (\n    df.groupby('country')['estimated_salary']\n      .agg(['mean', 'min', 'max', value_range])\n      .round(2)\n)\nprint(\"Salary + custom range:\")\nsalary_stats"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 3. Group by **multiple** columns"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "multi = (\n    df.groupby(['country', 'gender'])\n      .agg({'balance': 'mean',\n            'estimated_salary': 'median',\n            'churn': 'mean'})\n      .round(2)\n)\nprint(\"Multi-group summary:\")\nmulti"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 4. Merging DataFrames (SQL-style)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "# Sample tables\ncustomers = pd.DataFrame({\n    'customer_id': [15634602, 15647311, 15619304, 99999999],\n    'name': ['Alice', 'Bob', 'Charlie', 'David'],\n    'signup_date': ['2020-01-15', '2020-03-22', '2020-05-10', '2021-11-01']\n})\n\nloans = pd.DataFrame({\n    'customer_id': [15634602, 15619304, 15647311],\n    'loan_amount': [50000, 30000, 75000],\n    'loan_status': ['Active', 'Closed', 'Active']\n})\n\nprint(\"customers\")\ncustomers\nprint(\"\\nloans\")\nloans"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "### Inner, Left, Right, Outer"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "inner = pd.merge(customers, loans, on='customer_id', how='inner')\nprint(\"Inner merge\")\ninner\n\nleft = pd.merge(customers, loans, on='customer_id', how='left')\nprint(\"\\nLeft merge\")\nleft"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "**Merge errors**\n",
+    "- `KeyError` → column not present.\n",
+    "- `MergeError` → no `on` column specified when names differ."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## 5. `join()` on index"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": null,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "cust_idx = customers.set_index('customer_id')\nloan_idx = loans.set_index('customer_id')\njoined = cust_idx.join(loan_idx, how='inner')\nprint(\"Join on index\")\njoined"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Summary Table\n",
+    "\n",
+    "| Operation      | What it does                              |\n",
+    "|----------------|-------------------------------------------|\n",
+    "| `groupby()`    | Split data into groups                    |\n",
+    "| `.agg()`       | Multiple stats on a column                |\n",
+    "| `pd.merge()`   | Combine on **column** (SQL JOIN)          |\n",
+    "| `.join()`      | Combine on **index**                      |\n",
+    "| `how=`         | `'inner'`, `'left'`, `'right'`, `'outer'`|\n",
+    "\n",
+    "---\n",
+    "**Practice ideas**\n",
+    "- Group by `products_number` → churn rate.\n",
+    "- Merge with a fictional **GDP** table.\n",
+    "- Try `pivot_table()` for cross-tab summaries."
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3 (ipykernel)",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.11.5"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

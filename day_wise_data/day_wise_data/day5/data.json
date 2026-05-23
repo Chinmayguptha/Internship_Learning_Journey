@@ -1,0 +1,18 @@
+{
+    "people": [
+        {
+            "name": "Alice",
+            "age": 25,
+            "city": "New York"
+        },
+        {
+            "name": "Bob",
+            "age": 30,
+            "city": "London"
+        }
+    ],
+    "metadata": {
+        "version": 1.0,
+        "author": "Python Tutorial"
+    }
+}
